@@ -1,0 +1,135 @@
+name: Build APK Clientes
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Crear proyecto Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android @onesignal/capacitor-plugin esbuild
+          mkdir -p www src
+          cat > www/index.html <<'HTML'
+          <!DOCTYPE html>
+          <html lang="es">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Masas Don Jeremy</title>
+          <style>
+            body{font-family:sans-serif;text-align:center;padding:40px 20px;background:#fff8f0}
+          </style>
+          </head>
+          <body>
+          <h2>Masas Don Jeremy</h2>
+          <p>Entrando...</p>
+          <script src="main.js"></script>
+          </body>
+          </html>
+          HTML
+          cat > src/main.js <<'JS'
+          import OneSignal from '@onesignal/capacitor-plugin';
+          const DESTINO = 'https://masasdonjeremy.github.io/Masas-Don-Jeremy/clientes/clientes.html';
+          function entrar(apkId){
+            location.replace(DESTINO + (apkId ? '?apkId=' + encodeURIComponent(apkId) : ''));
+          }
+          async function sacarIdNativo(){
+            for(let i=0;i<10;i++){
+              try{
+                const ps = OneSignal.User.pushSubscription;
+                let id = ps && ps.id;
+                if(!id && ps && ps.getIdAsync) id = await ps.getIdAsync();
+                if(!id && ps && ps.getId) id = await ps.getId();
+                if(id) return id;
+              }catch(e){}
+              await new Promise(r => setTimeout(r, 500));
+            }
+            return '';
+          }
+          (async () => {
+            let apkId = localStorage.getItem('apkId') || '';
+            try{
+              await OneSignal.initialize('a2bbe5d3-dc1e-4f39-b41d-74ee72693c03');
+              let permiso = false;
+              try{ permiso = await OneSignal.Notifications.hasPermission(); }catch(e){}
+              if(permiso && apkId){ entrar(apkId); return; }
+              if(!permiso) await OneSignal.Notifications.requestPermission(true);
+              await OneSignal.User.addTag('tipo', 'cliente');
+              apkId = await sacarIdNativo() || apkId;
+              if(apkId) localStorage.setItem('apkId', apkId);
+            }catch(e){}
+            entrar(apkId);
+          })();
+          JS
+          npx esbuild src/main.js --bundle --outfile=www/main.js --format=iife
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.masasdonjeremy.clientes",
+            "appName": "Masas Don Jeremy",
+            "webDir": "www",
+            "server": {
+              "allowNavigation": ["masasdonjeremy.github.io"]
+            }
+          }
+          JSON
+          npx cap add android
+          cp google-services.json android/app/google-services.json
+          sed -i 's#<application#<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application#' android/app/src/main/AndroidManifest.xml
+
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && mkdir -p android/app/src/main/res/raw
+          ffmpeg -y -i supedidofueconfirmado.aac android/app/src/main/res/raw/supedidofueconfirmado.mp3
+          ffmpeg -y -i supedidofuecancelado.aac android/app/src/main/res/raw/supedidofuecancelado.mp3
+          cat > android/app/src/main/java/com/masasdonjeremy/clientes/MainActivity.java <<'JAVA'
+          package com.masasdonjeremy.clientes;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.media.AudioAttributes;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+              }
+              getBridge().getWebView().setWebChromeClient(new com.getcapacitor.BridgeWebChromeClient(getBridge()) {
+                @Override public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback callback) {
+                  callback.invoke(origin, true, false);
+                }
+              });
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                crearCanal(nm, "pedidos_confirmados", "Pedidos confirmados", "supedidofueconfirmado");
+                crearCanal(nm, "pedidos_cancelados", "Pedidos cancelados", "supedidofuecancelado");
+              }
+            }
+            private void crearCanal(NotificationManager nm, String id, String nombre, String sonido) {
+              NotificationChannel canal = new NotificationChannel(id, nombre, NotificationManager.IMPORTANCE_HIGH);
+              Uri uri = Uri.parse("android.resource://" + getPackageName() + "/raw/" + sonido);
+              AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+              canal.setSound(uri, attrs);
+              canal.enableVibration(true);
+              nm.createNotificationChannel(canal);
+            }
+          }
+          JAVA
+          npx cap sync android
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masas-clientes-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
