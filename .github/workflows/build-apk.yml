@@ -30,7 +30,7 @@ jobs:
           </head>
           <body>
           <h2>Masas Don Jeremy</h2>
-          <p>Entrando...</p>
+          <p id="estado">Entrando...</p>
           <script src="main.js"></script>
           </body>
           </html>
@@ -38,34 +38,56 @@ jobs:
           cat > src/main.js <<'JS'
           import OneSignal from '@onesignal/capacitor-plugin';
           const DESTINO = 'https://masasdonjeremy.github.io/Masas-Don-Jeremy/clientes/clientes.html';
+          const APP_ID = 'a2bbe5d3-dc1e-4f39-b41d-74ee72693c03';
+          function estado(txt){
+            const e = document.getElementById('estado');
+            if(e) e.textContent = txt;
+          }
           function entrar(apkId){
             location.replace(DESTINO + (apkId ? '?apkId=' + encodeURIComponent(apkId) : ''));
           }
           async function sacarIdNativo(){
-            for(let i=0;i<10;i++){
+            let idEscuchado = '';
+            try{
+              OneSignal.User.pushSubscription.addEventListener('change', function(ev){
+                if(ev && ev.current && ev.current.id) idEscuchado = ev.current.id;
+              });
+            }catch(e){}
+            for(let i=0;i<40;i++){
+              if(idEscuchado) return idEscuchado;
               try{
                 const ps = OneSignal.User.pushSubscription;
-                let id = ps && ps.id;
-                if(!id && ps && ps.getIdAsync) id = await ps.getIdAsync();
-                if(!id && ps && ps.getId) id = await ps.getId();
+                let id = '';
+                if(ps && ps.getIdAsync) id = await ps.getIdAsync();
+                if(!id && ps && ps.id) id = ps.id;
                 if(id) return id;
               }catch(e){}
               await new Promise(r => setTimeout(r, 500));
             }
-            return '';
+            return idEscuchado || '';
           }
           (async () => {
             let apkId = localStorage.getItem('apkId') || '';
             try{
-              await OneSignal.initialize('a2bbe5d3-dc1e-4f39-b41d-74ee72693c03');
+              await OneSignal.initialize(APP_ID);
               let permiso = false;
               try{ permiso = await OneSignal.Notifications.hasPermission(); }catch(e){}
               if(permiso && apkId){ entrar(apkId); return; }
-              if(!permiso) await OneSignal.Notifications.requestPermission(true);
-              await OneSignal.User.addTag('tipo', 'cliente');
+              estado('Activando notificaciones...');
+              if(!permiso){
+                try{ permiso = await OneSignal.Notifications.requestPermission(true); }catch(e){}
+              }
+              try{ await OneSignal.User.pushSubscription.optIn(); }catch(e){}
+              try{ await OneSignal.User.addTag('tipo', 'cliente'); }catch(e){}
               apkId = await sacarIdNativo() || apkId;
-              if(apkId) localStorage.setItem('apkId', apkId);
-            }catch(e){}
+              if(apkId){
+                localStorage.setItem('apkId', apkId);
+              }else{
+                alert('No se pudo activar las notificaciones en esta APK. Revisa el permiso de notificaciones de Masas Don Jeremy.');
+              }
+            }catch(e){
+              alert('Error activando notificaciones: ' + (e && e.message ? e.message : e));
+            }
             entrar(apkId);
           })();
           JS
@@ -129,7 +151,9 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+      - name: Poner nombre a la APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "Masas Don Jeremy clientes.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: masas-clientes-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Masas Don Jeremy clientes.apk

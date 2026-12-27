@@ -138,7 +138,9 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+      - name: Poner nombre a la APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "Masas Don Jeremy Admin.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: masas-admin-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Masas Don Jeremy Admin.apk
