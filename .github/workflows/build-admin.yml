@@ -15,7 +15,7 @@ jobs:
       - name: Crear proyecto Capacitor
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android @onesignal/capacitor-plugin esbuild
+          npm install @capacitor/core @capacitor/cli @capacitor/android @onesignal/capacitor-plugin @capacitor/share @capacitor/filesystem esbuild
           mkdir -p www src
           cat > www/index.html <<'HTML'
           <!DOCTYPE html>
