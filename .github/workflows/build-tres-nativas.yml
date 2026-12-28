@@ -1,0 +1,38 @@
+name: build-tres-nativas
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: descomprimir proyecto nativo
+        run: unzip -o masas-tres-nativas.zip -d nativo
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: compilar clientes nativo
+        working-directory: nativo/clientes
+        run: gradle assembleDebug --stacktrace
+      - name: compilar admin nativo
+        working-directory: nativo/admin
+        run: gradle assembleDebug --stacktrace
+      - name: compilar mensajero nativo
+        working-directory: nativo/mensajero
+        run: gradle assembleDebug --stacktrace
+      - name: poner nombre a las apk
+        run: |
+          cp nativo/clientes/app/build/outputs/apk/debug/app-debug.apk "Masas Don Jeremy clientes nativa.apk"
+          cp nativo/admin/app/build/outputs/apk/debug/app-debug.apk "Masas Don Jeremy admin nativa.apk"
+          cp nativo/mensajero/app/build/outputs/apk/debug/app-debug.apk "Masas Don Jeremy mensajero nativa.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masas-tres-nativas
+          path: |
+            Masas Don Jeremy clientes nativa.apk
+            Masas Don Jeremy admin nativa.apk
+            Masas Don Jeremy mensajero nativa.apk
