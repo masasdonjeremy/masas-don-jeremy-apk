@@ -109,6 +109,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && mkdir -p android/app/src/main/res/raw
           ffmpeg -y -i supedidofueconfirmado.aac android/app/src/main/res/raw/supedidofueconfirmado.mp3
           ffmpeg -y -i supedidofuecancelado.aac android/app/src/main/res/raw/supedidofuecancelado.mp3
+          ffmpeg -y -i revisar-estado-del-pedido.mp3 android/app/src/main/res/raw/revisar_estado_del_pedido.mp3
           cat > android/app/src/main/java/com/masasdonjeremy/clientes/MainActivity.java <<'JAVA'
           package com.masasdonjeremy.clientes;
           import android.app.NotificationChannel;
@@ -133,6 +134,7 @@ jobs:
                 NotificationManager nm = getSystemService(NotificationManager.class);
                 crearCanal(nm, "pedidos_confirmados", "Pedidos confirmados", "supedidofueconfirmado");
                 crearCanal(nm, "pedidos_cancelados", "Pedidos cancelados", "supedidofuecancelado");
+                crearCanal(nm, "pedidos_editados", "Revisar estado del pedido", "revisar_estado_del_pedido");
               }
             }
             private void crearCanal(NotificationManager nm, String id, String nombre, String sonido) {
