@@ -158,12 +158,36 @@ jobs:
                 salida.write(bytes);
                 salida.close();
                 Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", archivo);
+                String telefono = call.getString("telefono", "");
+                if (telefono == null) telefono = "";
+                telefono = telefono.replaceAll("[^0-9]", "");
+                if (telefono.length() == 10) telefono = "57" + telefono;
+                String texto = call.getString("texto", "🧾 Tu comprobante de Masas Don Jeremy");
+                if (texto == null || texto.isEmpty()) texto = "🧾 Tu comprobante de Masas Don Jeremy";
                 Intent intent = new Intent(Intent.ACTION_SEND);
                 intent.setType("image/png");
                 intent.putExtra(Intent.EXTRA_STREAM, uri);
-                intent.putExtra(Intent.EXTRA_TEXT, "🧾 Tu comprobante de Masas Don Jeremy");
+                intent.putExtra(Intent.EXTRA_TEXT, texto);
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                getActivity().startActivity(Intent.createChooser(intent, "Enviar comprobante"));
+                boolean enviadoDirecto = false;
+                if (telefono.length() >= 12) {
+                  try {
+                    Intent directo = new Intent(Intent.ACTION_SEND);
+                    directo.setType("image/png");
+                    directo.setPackage("com.whatsapp");
+                    directo.putExtra("jid", telefono + "@s.whatsapp.net");
+                    directo.putExtra(Intent.EXTRA_STREAM, uri);
+                    directo.putExtra(Intent.EXTRA_TEXT, texto);
+                    directo.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    getActivity().startActivity(directo);
+                    enviadoDirecto = true;
+                  } catch (Exception e2) {
+                    enviadoDirecto = false;
+                  }
+                }
+                if (!enviadoDirecto) {
+                  getActivity().startActivity(Intent.createChooser(intent, "Enviar comprobante"));
+                }
                 call.resolve();
               } catch (Exception e) {
                 call.reject(e.getMessage());
